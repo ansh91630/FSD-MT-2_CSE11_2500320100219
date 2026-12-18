@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Room = require("../models/Room");
+const Booking = require("../models/Booking");
 
 /**
  * @desc    Create a new hotel room
@@ -174,7 +175,7 @@ const updateRoom = async (req, res, next) => {
 };
 
 /**
- * @desc    Delete a room by ID
+ * @desc    Delete a room by ID (blocked if room has active bookings)
  * @route   DELETE /api/rooms/:id
  */
 const deleteRoom = async (req, res, next) => {
@@ -188,13 +189,28 @@ const deleteRoom = async (req, res, next) => {
       });
     }
 
-    const room = await Room.findByIdAndDelete(id);
+    const room = await Room.findById(id);
     if (!room) {
       return res.status(404).json({
         success: false,
         message: "Room not found",
       });
     }
+
+    // Active bookings are those with status "Confirmed"
+    const activeBooking = await Booking.findOne({
+      room: id,
+      bookingStatus: "Confirmed",
+    });
+
+    if (activeBooking) {
+      return res.status(409).json({
+        success: false,
+        message: "Cannot delete room because it has active bookings",
+      });
+    }
+
+    await Room.findByIdAndDelete(id);
 
     return res.status(200).json({
       success: true,
